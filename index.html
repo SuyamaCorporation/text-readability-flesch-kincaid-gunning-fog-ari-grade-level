@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文章可読性スコア分析</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen">
+<div class="max-w-4xl mx-auto p-4">
+  <h1 class="text-3xl font-bold text-center mb-2 text-emerald-400">文章可読性スコア分析</h1>
+  <p class="text-center text-gray-400 mb-6">Flesch-Kincaid · Gunning Fog · ARI · 難易度グレード</p>
+
+  <div class="bg-gray-800 rounded-xl p-4 mb-4">
+    <label for="textInput" class="block text-sm text-gray-400 mb-2">英語テキストを入力してください</label>
+    <textarea id="textInput" rows="6"
+      class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-emerald-400 font-mono text-sm resize-y"
+      aria-label="可読性を分析する英語テキスト"
+      placeholder="Enter your English text here...">The quick brown fox jumps over the lazy dog. This is a simple sentence for testing readability. Complex vocabulary and sophisticated grammatical structures can significantly increase the difficulty of comprehension for many readers.</textarea>
+    <div class="flex gap-2 mt-2">
+      <button id="analyzeBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 rounded font-semibold" aria-label="テキストを分析する">分析する</button>
+      <button id="clearBtn" class="bg-gray-600 hover:bg-gray-500 text-white px-4 py-2 rounded" aria-label="テキストをクリア">クリア</button>
+      <button id="sampleBtn" class="bg-blue-700 hover:bg-blue-600 text-white px-4 py-2 rounded text-sm" aria-label="サンプルテキストを読み込む">サンプル</button>
+    </div>
+  </div>
+
+  <!-- Stats summary -->
+  <div id="statsBar" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4 hidden">
+    <div class="bg-gray-800 rounded-xl p-3 text-center">
+      <div id="statWords" class="text-2xl font-bold text-emerald-400">-</div>
+      <div class="text-xs text-gray-400">単語数</div>
+    </div>
+    <div class="bg-gray-800 rounded-xl p-3 text-center">
+      <div id="statSents" class="text-2xl font-bold text-blue-400">-</div>
+      <div class="text-xs text-gray-400">文数</div>
+    </div>
+    <div class="bg-gray-800 rounded-xl p-3 text-center">
+      <div id="statSylls" class="text-2xl font-bold text-purple-400">-</div>
+      <div class="text-xs text-gray-400">総音節数</div>
+    </div>
+    <div class="bg-gray-800 rounded-xl p-3 text-center">
+      <div id="statComplex" class="text-2xl font-bold text-yellow-400">-</div>
+      <div class="text-xs text-gray-400">複雑語数(3音節+)</div>
+    </div>
+  </div>
+
+  <!-- Score cards -->
+  <div id="scoreCards" class="space-y-4 hidden">
+    <!-- FRE -->
+    <div class="bg-gray-800 rounded-xl p-4">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-lg font-semibold text-emerald-300">Flesch Reading Ease</h2>
+        <span id="freScore" class="text-2xl font-bold text-emerald-400">-</span>
+      </div>
+      <div class="bg-gray-700 rounded-full h-3 overflow-hidden mb-2">
+        <div id="freBar" class="h-3 rounded-full bg-gradient-to-r from-red-500 via-yellow-400 to-green-400 transition-all" style="width:0%"></div>
+      </div>
+      <div class="flex justify-between text-xs text-gray-500 mb-2">
+        <span>難しい (0)</span><span>普通 (60)</span><span>簡単 (100)</span>
+      </div>
+      <div id="freLabel" class="text-sm text-gray-300"></div>
+      <p class="text-xs text-gray-500 mt-1">式: 206.835 − 1.015×(語/文) − 84.6×(音節/語)</p>
+    </div>
+
+    <!-- FK Grade -->
+    <div class="bg-gray-800 rounded-xl p-4">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-lg font-semibold text-blue-300">Flesch-Kincaid グレードレベル</h2>
+        <span id="fkScore" class="text-2xl font-bold text-blue-400">-</span>
+      </div>
+      <div id="fkLabel" class="text-sm text-gray-300"></div>
+      <p class="text-xs text-gray-500 mt-1">式: 0.39×(語/文) + 11.8×(音節/語) − 15.59</p>
+    </div>
+
+    <!-- Gunning Fog -->
+    <div class="bg-gray-800 rounded-xl p-4">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-lg font-semibold text-purple-300">Gunning Fog Index</h2>
+        <span id="fogScore" class="text-2xl font-bold text-purple-400">-</span>
+      </div>
+      <div id="fogLabel" class="text-sm text-gray-300"></div>
+      <p class="text-xs text-gray-500 mt-1">式: 0.4×((語/文) + 100×(複雑語/語))</p>
+    </div>
+
+    <!-- ARI -->
+    <div class="bg-gray-800 rounded-xl p-4">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-lg font-semibold text-yellow-300">Automated Readability Index (ARI)</h2>
+        <span id="ariScore" class="text-2xl font-bold text-yellow-400">-</span>
+      </div>
+      <div id="ariLabel" class="text-sm text-gray-300"></div>
+      <p class="text-xs text-gray-500 mt-1">式: 4.71×(文字/語) + 0.5×(語/文) − 21.43</p>
+    </div>
+
+    <!-- Top complex words -->
+    <div class="bg-gray-800 rounded-xl p-4">
+      <h2 class="text-lg font-semibold text-orange-300 mb-2">複雑語トップ10（3音節以上）</h2>
+      <div id="complexWords" class="flex flex-wrap gap-2 text-sm"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SAMPLE = `The mitochondria is the powerhouse of the cell. This organelle generates most of the cell's supply of adenosine triphosphate, used as a source of chemical energy. In addition to supplying cellular energy, mitochondria are involved in other tasks, such as signaling, cellular differentiation, and cell death, as well as maintaining the control of the cell cycle and cell growth. Mitochondrial biogenesis occurs through a separate process from cell division, called mitofission.`;
+
+function countSyllables(word) {
+  word = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (!word) return 0;
+  if (word.length <= 3) return 1;
+  word = word.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '');
+  word = word.replace(/^y/, '');
+  const m = word.match(/[aeiouy]{1,2}/g);
+  return m ? Math.max(1, m.length) : 1;
+}
+
+function tokenize(text) {
+  const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 2);
+  const words = text.match(/\b[a-zA-Z']+\b/g) || [];
+  return { sentences, words };
+}
+
+function gradeLabel(g) {
+  const grades = [
+    [1, 'Grade 1 — 6歳 (小学1年)'],
+    [2, 'Grade 2 — 7歳 (小学2年)'],
+    [3, 'Grade 3 — 8歳 (小学3年)'],
+    [4, 'Grade 4 — 9歳 (小学4年)'],
+    [5, 'Grade 5 — 10歳 (小学5年)'],
+    [6, 'Grade 6 — 11歳 (小学6年)'],
+    [7, 'Grade 7 — 12歳 (中学1年)'],
+    [8, 'Grade 8 — 13歳 (中学2年)'],
+    [9, 'Grade 9 — 14歳 (中学3年)'],
+    [10, 'Grade 10 — 15歳 (高校1年)'],
+    [12, 'Grade 11-12 — 高校生'],
+    [14, '大学1-2年'],
+    [16, '大学3-4年'],
+    [Infinity, '大学院レベル以上'],
+  ];
+  for (const [limit, lbl] of grades) {
+    if (g <= limit) return lbl;
+  }
+  return '大学院レベル以上';
+}
+
+function freLabel(score) {
+  if (score >= 90) return '非常に簡単 — 11歳向け';
+  if (score >= 80) return '簡単 — 中学生向け';
+  if (score >= 70) return 'やや簡単';
+  if (score >= 60) return '標準 — 高校生向け';
+  if (score >= 50) return 'やや難しい — 大学生向け';
+  if (score >= 30) return '難しい — 専門家向け';
+  return '非常に難しい — 学術文書';
+}
+
+function analyze() {
+  const text = document.getElementById('textInput').value;
+  if (!text.trim()) return;
+
+  const { sentences, words } = tokenize(text);
+  const numWords = words.length;
+  const numSents = Math.max(1, sentences.length);
+  const syllCounts = words.map(w => countSyllables(w));
+  const totalSylls = syllCounts.reduce((a, b) => a + b, 0);
+  const complexWords = words.filter((_, i) => syllCounts[i] >= 3);
+  const numComplex = complexWords.length;
+  const totalChars = words.join('').length;
+
+  const wordsPerSent = numWords / numSents;
+  const syllsPerWord = totalSylls / numWords;
+  const charsPerWord = totalChars / numWords;
+  const complexRatio = numComplex / numWords;
+
+  const fre = 206.835 - 1.015 * wordsPerSent - 84.6 * syllsPerWord;
+  const fk = 0.39 * wordsPerSent + 11.8 * syllsPerWord - 15.59;
+  const fog = 0.4 * (wordsPerSent + 100 * complexRatio);
+  const ari = 4.71 * charsPerWord + 0.5 * wordsPerSent - 21.43;
+
+  // Stats
+  document.getElementById('statWords').textContent = numWords;
+  document.getElementById('statSents').textContent = numSents;
+  document.getElementById('statSylls').textContent = totalSylls;
+  document.getElementById('statComplex').textContent = numComplex;
+  document.getElementById('statsBar').classList.remove('hidden');
+  document.getElementById('scoreCards').classList.remove('hidden');
+
+  // FRE
+  const freClamped = Math.max(0, Math.min(100, fre));
+  document.getElementById('freScore').textContent = fre.toFixed(1);
+  document.getElementById('freBar').style.width = freClamped + '%';
+  document.getElementById('freLabel').textContent = freLabel(freClamped);
+
+  // FK
+  const fkR = Math.max(1, fk);
+  document.getElementById('fkScore').textContent = 'Grade ' + fkR.toFixed(1);
+  document.getElementById('fkLabel').textContent = gradeLabel(Math.round(fkR));
+
+  // Fog
+  const fogR = Math.max(1, fog);
+  document.getElementById('fogScore').textContent = fogR.toFixed(1);
+  document.getElementById('fogLabel').textContent = gradeLabel(Math.round(fogR));
+
+  // ARI
+  const ariR = Math.max(1, ari);
+  document.getElementById('ariScore').textContent = ariR.toFixed(1);
+  document.getElementById('ariLabel').textContent = gradeLabel(Math.round(ariR));
+
+  // Complex words
+  const freq = {};
+  complexWords.forEach(w => {
+    const lw = w.toLowerCase();
+    freq[lw] = (freq[lw] || 0) + 1;
+  });
+  const sorted = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const cwEl = document.getElementById('complexWords');
+  cwEl.innerHTML = '';
+  if (sorted.length === 0) {
+    const p = document.createElement('span');
+    p.className = 'text-gray-500';
+    p.textContent = '複雑語なし';
+    cwEl.appendChild(p);
+  } else {
+    sorted.forEach(([w, c]) => {
+      const badge = document.createElement('span');
+      badge.className = 'bg-orange-900 text-orange-200 px-2 py-1 rounded';
+      badge.textContent = w + (c > 1 ? ' ×' + c : '');
+      cwEl.appendChild(badge);
+    });
+  }
+}
+
+document.getElementById('analyzeBtn').addEventListener('click', analyze);
+document.getElementById('clearBtn').addEventListener('click', () => {
+  document.getElementById('textInput').value = '';
+  document.getElementById('statsBar').classList.add('hidden');
+  document.getElementById('scoreCards').classList.add('hidden');
+});
+document.getElementById('sampleBtn').addEventListener('click', () => {
+  document.getElementById('textInput').value = SAMPLE;
+  analyze();
+});
+
+analyze();
+</script>
+</body>
+</html>
